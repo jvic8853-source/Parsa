@@ -1,4 +1,4 @@
-import requests, json, time, random, string, os, threading, gc
+import requests, json, time, random, string, os, threading, gc, re
 from datetime import datetime, timedelta
 from flask import Flask, jsonify
 from concurrent.futures import ThreadPoolExecutor
@@ -6,9 +6,6 @@ from concurrent.futures import ThreadPoolExecutor
 TOKEN = "11726691:35iqkiBUJSKCzOhfsM9TSb4GHZOtpLCWmo0"
 BASE_URL = f"https://tapi.bale.ai/bot{TOKEN}"
 
-# ==========================================
-# ⚙️ تغییرات درخواستی (فقط اینا)
-# ==========================================
 CHANNEL_ID = "@uvuvuf"
 CHANNEL_LINK = "https://ble.ir/uvuvuf"
 CHANNEL_2_ID = "@ibifphi"
@@ -16,7 +13,7 @@ CHANNEL_2_LINK = "https://ble.ir/ibifphi"
 
 BOT_USERNAME = "Idnuedyobot"
 BOT_LINK = f"https://ble.ir/{BOT_USERNAME}"
-OWNER_ID = "1530477937"  # 👈 آیدی عددی جدید مالک
+OWNER_ID = "1530477937"
 OWNER_PASSWORD = "Parsa@2026!"
 COIN_PASSWORD = "Coin@Parsa2026"
 INFINITE_COINS = 999999
@@ -48,6 +45,7 @@ JOIN_CACHE_TIME={}
 SAVE_PENDING=False
 SAVE_LOCK=threading.Lock()
 executor=ThreadPoolExecutor(max_workers=2000)
+BAD_WORDS = ["سکس", "کیر", "جنده", "پورن"]
 
 def load_db():
     try:
@@ -61,7 +59,7 @@ def load_db():
                 if "settings" not in data: data["settings"]={}
                 return data
     except: pass
-    return {"users":{},"orders":{},"member_orders":{},"gift_codes":{},"seen_records":{},"member_records":{},"invited_users":{},"order_counter":0,"member_counter":0,"stats":{"total_orders":0,"completed_orders":0,"deleted_messages":0,"total_members":0,"completed_members":0,"total_transfers":0,"owner_earnings":0,"total_coins_spent":0},"pending_orders":{},"pending_members":{},"pending_gift":{},"pending_broadcast":{},"pending_add_coins":{},"pending_transfer":{},"pending_coin_setting":{},"pending_join_channel":{},"pending_remove_join":{},"pending_packet":{},"pending_ban":{},"pending_unban":{},"pending_admin":{},"pending_remove_admin":{},"pending_vip":{},"pending_pm":{},"pending_execute":{},"pending_utility":{},"pending_support":{},"pending_packet_user":{},"pending_broadcast_advanced":{},"pending_user_info":{},"pending_all_settings":{},"pending_broadcast_format":{},"pending_feature":{},"pending_support_reply":{},"pending_broadcast_groups":{},"pending_forward_all":{},"pending_send_to_channel":{},"pending_poll":{},"pending_game":{},"coin_packets":{},"bc_gifts":{},"banned":[],"admins":[],"vip":{},"join_channels":{},"games":{},"game_counter":0,"active_games":{},"support_tickets":{},"ticket_counter":0,"guaranteed_times":{},"group_targets":{},"custom_features":[],"admin_warnings":{},"polls":{},"poll_counter":0,"vip_users":{},"pending_vip":{},"join_banner":{"text":"🔥 **هایپرسین**\n\n👁️ سین بزن | 👥 عضو بگیر\nترکیبی حرفه‌ای بله\n\n🎁 همه‌چی رایگان!\n\n📈 همین الان بیا و کانالتو رشد بده 😎👇\nبدون پول\n\n🔗 داش بیا لینک برای وارد شدن\n"},"scheduled_posts":{},"pending_packet_time":{},"pending_channel_post":{},"settings":{"seen_reward":1,"sin_cost":1,"member_cost":5,"member_normal_reward":3,"member_guaranteed_reward":7,"guaranteed_cost":10,"transfer_fee":2,"start_gift":25,"daily_gift":10,"invite_reward":15,"wheel_cooldown":WHEEL_COOLDOWN,"guaranteed_hours":48,"guaranteed_penalty":7,"guaranteed_refund":5,"guaranteed_cooldown":300,"normal_member_penalty":0,"normal_member_hours":0,"normal_member_coin_penalty":0,"min_sin":15,"min_member":3,"vip_sin":2,"vip_member_guaranteed":14}}
+    return {"users":{},"orders":{},"member_orders":{},"gift_codes":{},"seen_records":{},"member_records":{},"invited_users":{},"order_counter":0,"member_counter":0,"stats":{"total_orders":0,"completed_orders":0,"deleted_messages":0,"total_members":0,"completed_members":0,"total_transfers":0,"owner_earnings":0,"total_coins_spent":0},"pending_orders":{},"pending_members":{},"pending_gift":{},"pending_broadcast":{},"pending_add_coins":{},"pending_transfer":{},"pending_coin_setting":{},"pending_join_channel":{},"pending_remove_join":{},"pending_packet":{},"pending_ban":{},"pending_unban":{},"pending_admin":{},"pending_remove_admin":{},"pending_vip":{},"pending_pm":{},"pending_execute":{},"pending_utility":{},"pending_support":{},"pending_packet_user":{},"pending_broadcast_advanced":{},"pending_user_info":{},"pending_all_settings":{},"pending_broadcast_format":{},"pending_feature":{},"pending_support_reply":{},"pending_broadcast_groups":{},"pending_forward_all":{},"pending_send_to_channel":{},"pending_poll":{},"pending_game":{},"coin_packets":{},"bc_gifts":{},"banned":[],"admins":[],"vip":{},"join_channels":{},"games":{},"game_counter":0,"active_games":{},"support_tickets":{},"ticket_counter":0,"guaranteed_times":{},"group_targets":{},"custom_features":[],"admin_warnings":{},"polls":{},"poll_counter":0,"vip_users":{},"pending_vip":{},"join_banner":{"text":"🔥 **هایپرسین**\n\n👁️ سین بزن | 👥 عضو بگیر\nترکیبی حرفه‌ای بله\n\n🎁 همه‌چی رایگان!\n\n📈 همین الان بیا و کانالتو رشد بده 😎👇\nبدون پول\n\n🔗 داش بیا لینک برای وارد شدن\n"},"scheduled_posts":{},"pending_packet_time":{},"pending_channel_post":{},"settings":{"seen_reward":1,"sin_cost":1,"member_cost":5,"member_normal_reward":3,"member_guaranteed_reward":7,"guaranteed_cost":10,"transfer_fee":2,"start_gift":25,"daily_gift":10,"invite_reward":15,"wheel_cooldown":WHEEL_COOLDOWN,"guaranteed_hours":48,"guaranteed_penalty":7,"guaranteed_refund":5,"guaranteed_cooldown":300,"normal_member_penalty":0,"normal_member_hours":0,"normal_member_coin_penalty":0,"min_sin":15,"min_member":3,"vip_sin":2,"vip_member_guaranteed":14,"vip_invite_reward":20,"vip_daily_gift":19,"unban_requests":{}}}
 
 def save_db_async():
     global SAVE_PENDING
@@ -220,9 +218,9 @@ def check_all_joins(user_id):
 
 def must_join(user_id):
     buttons=[
-        [{"text":"📢 عضویت در کانال اصلی","url":CHANNEL_LINK}],
-        [{"text":"📢 عضویت در کانال دوم","url":CHANNEL_2_LINK}],
-        [{"text":"✅ عضو شدم","callback_data":"check_join"}]
+        [{"text":"📢 عضویت در کانال اصلی","url":CHANNEL_LINK,"style":"primary"}],
+        [{"text":"📢 عضویت در کانال دوم","url":CHANNEL_2_LINK,"style":"success"}],
+        [{"text":"✅ عضو شدم","callback_data":"check_join","style":"success"}]
     ]
     keyboard={"inline_keyboard":buttons}
     send_message(user_id,"🔒 **برای استفاده از ربات باید عضو بشی!**\n\n⚠️ **حتماً تو هر دو کانال عضو شو!**\n\n1️⃣ کانال اصلی\n2️⃣ کانال دوم\n\n✅ بعد دکمه «عضو شدم» رو بزن.",keyboard)
@@ -236,9 +234,10 @@ def main_keyboard(user_id=None):
         [{"text":"👥 دعوت دوستان"},{"text":"👤 حساب کاربری"}],
         [{"text":"🎁 هدیه روزانه"},{"text":"🎡 گردونه شانس"}],
         [{"text":"💬 پشتیبانی"}],
-        [{"text":"📖 راهنما"}]
+        [{"text":"📖 راهنما"}],
+        [{"text":"📚 آموزش ادمین کردن ربات"}]
     ]
-    if user_id and str(user_id)==str(OWNER_ID): rows.append([{"text":"👑 پنل مالک"}])
+    if user_id and is_admin(user_id): rows.append([{"text":"👑 پنل مالک"}])
     return {"keyboard":rows,"resize_keyboard":True}
 
 def owner_keyboard():
@@ -247,12 +246,13 @@ def owner_keyboard():
         [{"text":"🚫 مسدود کردن"},{"text":"✅ رفع مسدودیت"}],
         [{"text":"👑 افزودن ادمین"},{"text":"🗑️ حذف ادمین"}],
         [{"text":"📨 پیام به کاربر"},{"text":"💻 اجرای کد"}],
-        [{"text":"💻 اجرای قابلیت"},{"text":"👤 مشخصات کاربر"}],
+        [{"text":"👤 مشخصات کاربر"}],
         [{"text":"🎁 سکه پاکت"},{"text":"🛡️ ضدتقلب"}],
         [{"text":"📊 آمار پیشرفته"},{"text":"📊 آمار کل"}],
         [{"text":"🎁 ساخت کد هدیه"},{"text":"🎁 تغییر سکه دعوت"}],
         [{"text":"✏️ تغییر بنر دعوت"},{"text":"💰 افزودن سکه به همه"}],
         [{"text":"📢 ارسال به کانال"},{"text":"📊 نظرسنجی"}],
+        [{"text":"📢 گذاشتن پیام در کانال اصلی"}],
         [{"text":"⏰ پست زمان‌بندی"},{"text":"📢 پیام همگانی"}],
         [{"text":"🚀 هدایت همگانی"},{"text":"📢 پیام به گروه‌ها"}],
         [{"text":"🏆 رتبه‌بندی"},{"text":"⭐ ویژه VIP"}],
@@ -271,6 +271,7 @@ def settings_keyboard():
         [{"text":"👥 هزینه عضو تضمینی"},{"text":"⚠️ جریمه عضو معمولی"}],
         [{"text":"⏰ مدت عضو معمولی"},{"text":"🪙 سکه جریمه معمولی"}],
         [{"text":"💎 سکه VIP"},{"text":"💎 سکه VIP عضو تضمینی"}],
+        [{"text":"💎 پاداش دعوت VIP"},{"text":"💎 هدیه روزانه VIP"}],
         [{"text":"🔙 بازگشت"}]
     ],"resize_keyboard":True}
 
@@ -300,6 +301,13 @@ def can_spin_wheel(user_id):
         if diff<cooldown: return False,int(cooldown-diff)
         return True,0
     except: return True,0
+
+def has_bad_word(text):
+    words = text.split()
+    for w in words:
+        if w in BAD_WORDS:
+            return True
+    return False
 
 def broadcast_worker(user_id,text):
     sent=0
@@ -423,7 +431,8 @@ def check_admin_orders():
                             db.setdefault("banned",[]).append(owner)
                             save_db_async()
                             try:
-                                send_message(int(owner),f"🚫 **شما از ربات مسدود شدید!**\n\n⚠️ دلیل: شما ۵ بار ربات را از ادمینی کانال درآوردید.\n❌ این کار باعث اختلال در سفارشات می‌شود.\n\n📞 در صورت اعتراض با پشتیبانی در ارتباط باشید.")
+                                kb={"inline_keyboard":[[{"text":"📩 درخواست رفع مسدودیت","callback_data":f"unban_req_{owner}","style":"danger"}]]}
+                                send_message(int(owner),f"🚫 **شما از ربات مسدود شدید!**\n\n⚠️ دلیل: شما ۵ بار ربات را از ادمینی کانال درآوردید.\n❌ این کار باعث اختلال در سفارشات می‌شود.",kb)
                             except: pass
                             try:
                                 send_message(int(OWNER_ID),f"🚨 **کاربر بن شد!**\n\n👤 کاربر: `{owner}`\n⚠️ تعداد اخطار: {warn_count}\n🚫 دلیل: ۵ بار تخلف در ادمینی کانال.")
@@ -449,7 +458,7 @@ def check_admin_orders():
 def check_vip_expiry():
     while True:
         try:
-            time.sleep(8)
+            time.sleep(1)
             now=datetime.now().timestamp()
             for uid,vdata in list(db.get("vip_users",{}).items()):
                 expiry=vdata.get("expiry",0)
@@ -457,7 +466,8 @@ def check_vip_expiry():
                     del db["vip_users"][uid]
                     save_db_async()
                     try:
-                        send_message(int(uid),f"⏰ **VIP شما تموم شد!**\n\nشما به کاربر عادی برگشتید. 🎉\n💡 سکه‌های شما به حالت عادی برگشت.\n🙏 ممنون از استفاده شما.")
+                        kb={"inline_keyboard":[[{"text":"❌ قابلیت‌های VIP","callback_data":"vip_features"}],[{"text":"⏰ زمان مونده از VIP","callback_data":"vip_time"}]]}
+                        send_message(int(uid),f"⏰ **اشتراک وی‌آی‌پی شما تموم شد!**\n\nممنون که از اشتراک وی‌آی‌پی استفاده کردید. 🙏",kb)
                     except: pass
         except: pass
 
@@ -521,6 +531,9 @@ def handle_message(message):
         user_id=str(message["from"]["id"])
         text=message.get("text","").strip()
         name=message["from"].get("first_name","داداش")
+        if has_bad_word(text):
+            send_message(chat_id,"⚠️ لطفا از پیام کلمات بد استفاده نکنید.")
+            return
         if is_banned(user_id):
             send_message(chat_id,"🚫 **دسترسی شما مسدود شد!**\n\n⏳ نگران نباش؛ ممکنه تا چند ساعت دیگه رفع بشه.")
             return
@@ -532,16 +545,19 @@ def handle_message(message):
         pending=db["pending_orders"].get(user_id,{})
         pmem=db["pending_members"].get(user_id,{})
         pt=db["pending_transfer"].get(user_id,{})
-        main_buttons=["🪙 کسب سکه","👁️ ثبت سفارش سین","👥 ثبت سفارش عضو","💰 سکه‌های من","🎁 زدن کد هدیه","👥 دعوت دوستان","👤 حساب کاربری","🎁 هدیه روزانه","🎡 گردونه شانس","💬 پشتیبانی","📖 راهنما","👑 پنل مالک","🔙 بازگشت"]
+        main_buttons=["🪙 کسب سکه","👁️ ثبت سفارش سین","👥 ثبت سفارش عضو","💰 سکه‌های من","🎁 زدن کد هدیه","👥 دعوت دوستان","👤 حساب کاربری","🎁 هدیه روزانه","🎡 گردونه شانس","💬 پشتیبانی","📖 راهنما","📚 آموزش ادمین کردن ربات","👑 پنل مالک","🔙 بازگشت"]
         if text in main_buttons:
             if not check_all_joins(user_id):
                 must_join(user_id)
                 return
         if text in ["❌ لغو","🔙 بازگشت"]:
-            for key in ["pending_orders","pending_members","pending_gift","pending_transfer","pending_packet","pending_coin_setting","pending_ban","pending_unban","pending_admin","pending_remove_admin","pending_vip","pending_pm","pending_execute","pending_utility","pending_join_channel","pending_remove_join","pending_support","pending_broadcast_format","pending_user_info","pending_all_settings","pending_feature","pending_support_reply","pending_broadcast_groups","pending_forward_all","pending_send_to_channel","pending_poll","pending_game","pending_packet_time","pending_channel_post"]:
+            for key in ["pending_orders","pending_members","pending_gift","pending_transfer","pending_packet","pending_coin_setting","pending_ban","pending_unban","pending_admin","pending_remove_admin","pending_vip","pending_pm","pending_execute","pending_utility","pending_join_channel","pending_remove_join","pending_support","pending_broadcast_format","pending_user_info","pending_all_settings","pending_feature","pending_support_reply","pending_broadcast_groups","pending_forward_all","pending_send_to_channel","pending_poll","pending_game","pending_packet_time","pending_channel_post","pending_channel_main"]:
                 db.get(key,{}).pop(user_id,None)
             save_db_async()
             send_message(chat_id,"🔙 **به منوی اصلی بازگشتی!**\n\nداداش، حالا می‌تونی یه گزینه دیگه رو انتخاب کنی. 👇",main_keyboard(user_id))
+            return
+        if text=="📚 آموزش ادمین کردن ربات":
+            send_message(chat_id,"📚 **آموزش ادمین کردن ربات در کانال**\n\n1️⃣ **مرحله اول:** آیدی ربات رو کپی کن (بدون `@`):\n`Idnuedyobot`\n\n2️⃣ **مرحله دوم:** برو توی کانالت و گزینه‌ی **«افزودن مدیران»** رو بزن.\n\n3️⃣ **مرحله سوم:** از طریق **مخاطبین**، آیدی ربات (`Idnuedyobot`) رو وارد کن.\n\n4️⃣ **مرحله چهارم:** وقتی ربات توی لیست ظاهر شد، روش بزن و **«افزودن»** رو انتخاب کن.\n\n✅ **تمومه!** حالا ربات توی کانالت ادمین شده و می‌تونه سفارش‌های عضو رو انجام بده.\n\n⚠️ **نکته مهم:** از طریق **«افزودن عضو»** نمی‌شه ربات رو ادمین کرد! باید حتماً از طریق **«مدیران»** و **«اضافه کردن از مخاطبین به مدیران»** اقدام کنی.")
             return
         if db.get("pending_support",{}).get(user_id,{}).get("step")=="waiting":
             try:
@@ -587,7 +603,7 @@ def handle_message(message):
             add_coins(user_id,INFINITE_COINS)
             send_message(chat_id,f"💰 **{INFINITE_COINS:,} سکه!** 🎉\n💳 موجودی: {get_coins(user_id):,}")
             return
-        if text=="👑 پنل مالک" and user_id==str(OWNER_ID):
+        if text=="👑 پنل مالک" and is_admin(user_id):
             send_message(chat_id,"👑 **پنل مالک** 🚀",owner_keyboard())
             return
         if text=="👁️ ثبت سفارش سین":
@@ -725,6 +741,8 @@ def handle_message(message):
                 mnum=db["member_counter"]
                 mid=str(int(time.time()*1000))
                 reward=get_setting('member_normal_reward',3) if otype=="normal" else get_setting('member_guaranteed_reward',7)
+                if is_vip(user_id):
+                    reward = 9 if otype=="normal" else get_setting('vip_member_guaranteed',14)
                 tname="معمولی" if otype=="normal" else "تضمینی"
                 db["member_orders"][mid]={"user_id":user_id,"count":count,"link":link,"chat_id":tcid,"message_id":None,"seen_count":0,"status":"active","order_number":mnum,"order_type":otype,"reward":reward,"chat_type":"channel"}
                 db["member_records"][mid]=[]
@@ -781,6 +799,8 @@ def handle_message(message):
                     send_message(chat_id,f"⏰ **{h} ساعت و {m} دقیقه دیگه بیا!**")
                     return
             daily=get_setting("daily_gift",DAILY_GIFT)
+            if is_vip(user_id):
+                daily += get_setting("vip_daily_gift", 9)
             add_coins(user_id,daily)
             user["last_daily"]=str(now)
             save_db_async()
@@ -815,7 +835,8 @@ def handle_message(message):
                 msg_id=result["result"]["message_id"]
                 u=get_user(user_id)
                 invite_count=u.get("invite_count",0)
-                send_reply(chat_id,msg_id,f"🪙 با هر دعوت {get_setting('invite_reward',INVITE_REWARD)} سکه هدیه بگیر! 🎁🔥\n\n👥 تعداد دعوت‌های تو: {invite_count} نفر")
+                reward = get_setting('vip_invite_reward', 20) if is_vip(user_id) else get_setting('invite_reward', INVITE_REWARD)
+                send_reply(chat_id,msg_id,f"🪙 با هر دعوت {reward} سکه هدیه بگیر! 🎁🔥\n\n👥 تعداد دعوت‌های تو: {invite_count} نفر")
             return
         if text=="📖 راهنما":
             send_message(chat_id,f"📖 **راهنمای ربات هایپرسین** ⚡\n\n🤖 هایپرسین ترکیبی از ربات سین‌زن و عضوگیر است.\n\n👁️ **بخش سین‌زن**\n• هر سین = 🪙 {get_setting('sin_cost',1)} سکه لازم است\n• حداقل سفارش: {get_setting('min_sin',15)} سین\n\n👥 **بخش عضوگیر**\n• هر عضو = 🪙 {get_setting('member_cost',5)} سکه لازم دارد\n• حداقل سفارش: {get_setting('min_member',3)} عضو\n\n💰 **انتقال سکه فقط در پنل مالک**\n\n💰 **روش‌های کسب سکه در کانال**\n• 👁️ دکمه «دیدم» رو بزن در کانال → +{get_setting('seen_reward',1)} سکه\n• 👥 دکمه «عضو شدم» رو بزن در کانال → +{get_setting('member_normal_reward',3)} سکه\n• 🎁 کد هدیه → دریافت سکه جایزه\n• 🎉 اولین عضویت در کانال ما → {get_setting('start_gift',25)} سکه هدیه\n• 👥 دعوت دوستان → هر دعوت = {get_setting('invite_reward',15)} سکه\n\n⚠️ **قوانین**\n• پیام های غیر قانونی ثبت نمیشه و شما از کانال حذف میشید\n\n✨ از استفاده از هایپرسین سپاسگزاریم")
@@ -860,6 +881,16 @@ def handle_message(message):
             db["pending_coin_setting"][user_id]={"type":"vip_member_guaranteed"}
             save_db_async()
             send_message(chat_id,f"💎 **سکه VIP (عضو تضمینی)**\n\nمقدار فعلی: {get_setting('vip_member_guaranteed',14)}\n\nمقدار جدید را وارد کنید:",settings_keyboard())
+            return
+        if text=="💎 پاداش دعوت VIP" and is_admin(user_id):
+            db["pending_coin_setting"][user_id]={"type":"vip_invite_reward"}
+            save_db_async()
+            send_message(chat_id,f"💎 **پاداش دعوت VIP**\n\nمقدار فعلی: {get_setting('vip_invite_reward',20)}\n\nمقدار جدید را وارد کنید:",settings_keyboard())
+            return
+        if text=="💎 هدیه روزانه VIP" and is_admin(user_id):
+            db["pending_coin_setting"][user_id]={"type":"vip_daily_gift"}
+            save_db_async()
+            send_message(chat_id,f"💎 **هدیه روزانه VIP**\n\nمقدار فعلی: {get_setting('vip_daily_gift',9)}\n\nمقدار جدید را وارد کنید:",settings_keyboard())
             return
         if text=="💸 کارمزد انتقال" and is_admin(user_id):
             db["pending_coin_setting"][user_id]={"type":"transfer_fee"}
@@ -949,42 +980,37 @@ def handle_message(message):
         if text=="🚫 مسدود کردن" and is_admin(user_id):
             db["pending_ban"][user_id]={"step":"waiting_id"}
             save_db_async()
-            send_message(chat_id,"🚫 **آیدی عددی کاربر را وارد کنید:**",cancel_keyboard())
+            send_message(chat_id,"🚫 **آیدی عددی یا یوزرنیم کاربر را وارد کنید:**",cancel_keyboard())
             return
         if text=="✅ رفع مسدودیت" and is_admin(user_id):
             db["pending_unban"][user_id]={"step":"waiting_id"}
             save_db_async()
-            send_message(chat_id,"✅ **آیدی عددی کاربر را وارد کنید:**",cancel_keyboard())
+            send_message(chat_id,"✅ **آیدی عددی یا یوزرنیم کاربر را وارد کنید:**",cancel_keyboard())
             return
         if text=="👑 افزودن ادمین" and user_id==str(OWNER_ID):
             db["pending_admin"][user_id]={"step":"waiting_id"}
             save_db_async()
-            send_message(chat_id,"👑 **آیدی عددی کاربر را وارد کنید:**",cancel_keyboard())
+            send_message(chat_id,"👑 **آیدی عددی یا یوزرنیم کاربر را وارد کنید:**",cancel_keyboard())
             return
         if text=="🗑️ حذف ادمین" and user_id==str(OWNER_ID):
             db["pending_remove_admin"][user_id]={"step":"waiting_id"}
             save_db_async()
-            send_message(chat_id,"🗑️ **آیدی عددی کاربر را وارد کنید:**",cancel_keyboard())
+            send_message(chat_id,"🗑️ **آیدی عددی یا یوزرنیم کاربر را وارد کنید:**",cancel_keyboard())
             return
         if text=="📨 پیام به کاربر" and is_admin(user_id):
             db["pending_pm"][user_id]={"step":"waiting_id"}
             save_db_async()
-            send_message(chat_id,"📨 **آیدی عددی کاربر را وارد کنید:**",cancel_keyboard())
+            send_message(chat_id,"📨 **آیدی عددی یا یوزرنیم کاربر را وارد کنید:**",cancel_keyboard())
             return
         if text=="💻 اجرای کد" and is_admin(user_id):
             db["pending_execute"][user_id]={"step":"waiting_code"}
             save_db_async()
             send_message(chat_id,"💻 **کد را وارد کنید:**",cancel_keyboard())
             return
-        if text=="💻 اجرای قابلیت" and is_admin(user_id):
-            db["pending_feature"][user_id]={"step":"waiting_code"}
-            save_db_async()
-            send_message(chat_id,"💻 **کد قابلیت را وارد کنید:**",cancel_keyboard())
-            return
         if text=="👤 مشخصات کاربر" and is_admin(user_id):
             db["pending_user_info"][user_id]={"step":"waiting_id"}
             save_db_async()
-            send_message(chat_id,"🆔 **آیدی عددی کاربر را وارد کنید:**",cancel_keyboard())
+            send_message(chat_id,"🆔 **آیدی عددی یا یوزرنیم کاربر را وارد کنید:**",cancel_keyboard())
             return
         if text=="🎁 سکه پاکت" and is_admin(user_id):
             db["pending_packet"][user_id]={"step":"waiting_coins"}
@@ -1047,6 +1073,33 @@ def handle_message(message):
             db["pending_send_to_channel"][user_id]={"step":"waiting_link"}
             save_db_async()
             send_message(chat_id,"📢 **لینک کانال را وارد کنید:**",cancel_keyboard())
+            return
+        if text=="📢 گذاشتن پیام در کانال اصلی" and is_admin(user_id):
+            db["pending_channel_main"][user_id]={"step":"waiting_message"}
+            save_db_async()
+            send_message(chat_id,"📝 **متن پیام را وارد کنید:**",cancel_keyboard())
+            return
+        pcm=db.get("pending_channel_main",{}).get(user_id,{})
+        if pcm.get("step")=="waiting_message":
+            db["pending_channel_main"][user_id]["text"]=text
+            db["pending_channel_main"][user_id]["step"]="waiting_buttons"
+            save_db_async()
+            send_message(chat_id,"🔘 **حالا ۵ دکمه شیشه‌ای را تعریف کن:**\n\nدکمه ۱: لینک اختصاصی دعوت (اسم دکمه؟)",cancel_keyboard())
+            return
+        if pcm.get("step")=="waiting_buttons":
+            db["pending_channel_main"][user_id]["buttons"] = db["pending_channel_main"].get(user_id,{}).get("buttons",[])
+            db["pending_channel_main"][user_id]["buttons"].append({"text":text})
+            save_db_async()
+            if len(db["pending_channel_main"][user_id]["buttons"]) >= 5:
+                # send message with 5 buttons
+                btns = db["pending_channel_main"][user_id]["buttons"]
+                kb = {"inline_keyboard":[[{"text":b["text"]}] for b in btns]}
+                send_message(CHANNEL_ID, db["pending_channel_main"][user_id]["text"], kb)
+                del db["pending_channel_main"][user_id]
+                save_db_async()
+                send_message(chat_id,"✅ **پیام در کانال اصلی قرار داده شد!**",owner_keyboard())
+            else:
+                send_message(chat_id,f"🔘 **دکمه {len(db['pending_channel_main'][user_id]['buttons'])+1}: اسم دکمه؟**",cancel_keyboard())
             return
         if text=="📊 نظرسنجی" and is_admin(user_id):
             db["pending_poll"][user_id]={"step":"waiting_question"}
@@ -1251,29 +1304,25 @@ def handle_message(message):
             send_message(chat_id,"✅ **نظرسنجی ساخته شد!**",owner_keyboard())
             return
         pvip=db["pending_vip"].get(user_id,{})
-        if pvip.get("step")=="waiting_vip_sin":
-            try:
-                if text=="-":
-                    db["pending_vip"][user_id]={"step":"waiting_vip_time","vip_sin":get_setting('vip_sin',2)}
-                else:
-                    val=int(convert_number(text))
-                    db["pending_vip"][user_id]={"step":"waiting_vip_time","vip_sin":val}
-                save_db_async()
-                send_message(chat_id,"⏰ **مدت VIP (دقیقه):**",cancel_keyboard())
-            except: send_message(chat_id,"❌ **عدد یا - !**",cancel_keyboard())
-            return
         if pvip.get("step")=="waiting_vip_time":
             try:
-                minutes=int(convert_number(text))
-                seconds=minutes*60
-                expiry=datetime.now().timestamp()+seconds
-                code="VIP-"+''.join(random.choices(string.ascii_uppercase+string.digits,k=6))
-                db["vip_users"][code]={"expiry":expiry,"vip_sin":pvip["vip_sin"],"used":False}
+                t = text.strip()
+                multiplier = 1
+                if t.endswith("m"): multiplier = 60
+                elif t.endswith("h"): multiplier = 3600
+                elif t.endswith("d"): multiplier = 86400
+                elif t.endswith("M"): multiplier = 2592000
+                else: multiplier = 1
+                num = int(convert_number(t[:-1])) if t[-1] in "mhdM" else int(convert_number(t))
+                seconds = num * multiplier
+                expiry = datetime.now().timestamp() + seconds
+                code = "VIP-" + ''.join(random.choices(string.ascii_uppercase+string.digits, k=6))
+                db["vip_users"][code] = {"expiry": expiry, "vip_sin": get_setting("vip_sin", 2), "used": False}
                 save_db_async()
                 del db["pending_vip"][user_id]
-                save_db_async()
-                send_message(chat_id,f"✅ **کد VIP ساخته شد!**\n\n🔑 کد: `{code}`\n⏰ مدت: {minutes} دقیقه\n💰 سکه سین VIP: {pvip['vip_sin']}\n\n📝 این کد رو به کاربر بده تا با ارسالش VIP بشه.",owner_keyboard())
-            except: send_message(chat_id,"❌ **عدد!**",cancel_keyboard())
+                send_message(chat_id, f"✅ **کد VIP ساخته شد!**\n\n🔑 کد: `{code}`\n⏰ مدت: {seconds} ثانیه\n💰 سکه سین VIP: {get_setting('vip_sin', 2)}\n\n📝 این کد رو به کاربر بده تا با ارسالش VIP بشه.", owner_keyboard())
+            except Exception as e:
+                send_message(chat_id, f"❌ **خطا در فرمت زمان!** مثال: `5m` (۵ دقیقه) یا `1h` (۱ ساعت) یا `1d` (۱ روز) یا `1M` (۱ ماه)", cancel_keyboard())
             return
         if text.startswith("VIP-"):
             code=text.strip()
@@ -1290,7 +1339,8 @@ def handle_message(message):
                 h=int(rem//3600)
                 m=int((rem%3600)//60)
                 s=int(rem%60)
-                send_message(chat_id,f"🎉 **تبریک! VIP شدی!**\n\n⏰ زمان باقی‌مونده: **{h} ساعت و {m} دقیقه و {s} ثانیه**\n💎 سکه VIP: **{vdata.get('vip_sin',2)} سکه**\n\n⭐ از این به بعد، هر سین {vdata.get('vip_sin',2)} سکه می‌گیری!",main_keyboard(user_id))
+                kb={"inline_keyboard":[[{"text":"❌ قابلیت‌های VIP","callback_data":"vip_features"}],[{"text":"⏰ زمان مونده از VIP","callback_data":"vip_time"}]]}
+                send_message(chat_id,f"🎉 **با موفقیت شما وی‌آی‌پی شدید!**\n\nاز تعرفه وی‌آی‌پی لذت ببرید.",kb)
             else:
                 send_message(chat_id,"❌ **کد نامعتبر!**",main_keyboard(user_id))
             return
@@ -1324,8 +1374,9 @@ def handle_callback(callback):
                 if inviter_id and inviter_id!=user_id and not user.get("invite_reward_paid"):
                     try:
                         inviter=get_user(inviter_id)
-                        send_message(int(inviter_id),f"🎉 **کاربر عضو کانال هم شد!**\n\n👤 کاربر: {user.get('username') or user_id}\n🎁 **{get_setting('invite_reward',INVITE_REWARD)} سکه بهت اهدا شد!** 💰\n💰 موجودی: {get_coins(inviter_id):,} سکه")
-                        add_coins(inviter_id,get_setting("invite_reward",INVITE_REWARD))
+                        reward = get_setting("vip_invite_reward", 20) if is_vip(inviter_id) else get_setting("invite_reward", INVITE_REWARD)
+                        send_message(int(inviter_id),f"🎉 **کاربر عضو کانال هم شد!**\n\n👤 کاربر: {user.get('username') or user_id}\n🎁 **{reward} سکه بهت اهدا شد!** 💰\n💰 موجودی: {get_coins(inviter_id):,} سکه")
+                        add_coins(inviter_id,reward)
                         inviter["invite_count"]=inviter.get("invite_count",0)+1
                         user["invite_reward_paid"]=True
                         save_db_async()
@@ -1344,6 +1395,22 @@ def handle_callback(callback):
             return
         if data=="copy_id":
             answer_callback(callback_id,f"✅ آیدی: {user_id}",show_alert=True)
+            return
+        if data=="vip_features":
+            send_message(user_id, f"⭐ **قابلیت‌های VIP:**\n\n• سکه سین VIP: {get_setting('vip_sin',2)} سکه\n• عضو معمولی VIP: 9 سکه\n• عضو تضمینی VIP: {get_setting('vip_member_guaranteed',14)} سکه\n• هدیه روزانه VIP: {get_setting('daily_gift',10)+get_setting('vip_daily_gift',9)} سکه\n• پاداش دعوت VIP: {get_setting('vip_invite_reward',20)} سکه")
+            answer_callback(callback_id)
+            return
+        if data=="vip_time":
+            if is_vip(user_id):
+                expiry = db["vip_users"][user_id]["expiry"]
+                rem = expiry - datetime.now().timestamp()
+                h = int(rem // 3600)
+                m = int((rem % 3600) // 60)
+                s = int(rem % 60)
+                send_message(user_id, f"⏰ **زمان مونده از VIP:**\n\n{h} ساعت و {m} دقیقه و {s} ثانیه")
+            else:
+                send_message(user_id, "❌ شما VIP نیستید.")
+            answer_callback(callback_id)
             return
         pending=db["pending_orders"].get(user_id,{})
         if data.startswith("packet_"):
